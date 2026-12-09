@@ -295,3 +295,5 @@ require (
 	sigs.k8s.io/structured-merge-diff/v7 v7.0.1 // indirect
 	sigs.k8s.io/yaml v1.6.0 // indirect
 )
+
+replace github.com/sigstore/fulcio => github.com/securesign-pqc/fulcio v1.10.3-rhtas.3
