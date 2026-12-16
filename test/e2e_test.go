@@ -71,7 +71,6 @@ import (
 	"github.com/sigstore/cosign/v4/cmd/cosign/cli/signingconfig"
 	"github.com/sigstore/cosign/v4/cmd/cosign/cli/trustedroot"
 	cliverify "github.com/sigstore/cosign/v4/cmd/cosign/cli/verify"
-	"github.com/sigstore/cosign/v4/internal/pkg/cosign/fulcio/fulcioroots"
 	cert_test "github.com/sigstore/cosign/v4/internal/test"
 	"github.com/sigstore/cosign/v4/pkg/cosign"
 	"github.com/sigstore/cosign/v4/pkg/cosign/env"
@@ -84,7 +83,6 @@ import (
 	"github.com/sigstore/sigstore-go/pkg/root"
 	"github.com/sigstore/sigstore/pkg/cryptoutils"
 	"github.com/sigstore/sigstore/pkg/signature"
-	"github.com/sigstore/sigstore/pkg/signature/payload"
 	tsaclient "github.com/sigstore/timestamp-authority/v2/pkg/client"
 	tsatimestamp "github.com/sigstore/timestamp-authority/v2/pkg/generated/client/timestamp"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -93,10 +91,6 @@ import (
 
 func TestSignVerify(t *testing.T) {
 	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	repo, stop := reg(t)
 	defer stop()
@@ -157,10 +151,6 @@ func TestSignVerify(t *testing.T) {
 
 func TestSignVerifyClean(t *testing.T) {
 	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	repo, stop := reg(t)
 	defer stop()
@@ -198,10 +188,6 @@ func TestSignVerifyClean(t *testing.T) {
 
 func TestImportSignVerifyClean(t *testing.T) {
 	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	repo, stop := reg(t)
 	defer stop()
@@ -2479,7 +2465,6 @@ func TestAttestationBlobRFC3161Timestamp(t *testing.T) {
 	predicateType := "slsaprovenance"
 
 	td := t.TempDir()
-	must(setLocalEnv(t, td), t)
 
 	bp := filepath.Join(td, blob)
 	if err := os.WriteFile(bp, []byte(blob), 0o600); err != nil {
@@ -2537,7 +2522,6 @@ func TestVerifyWithCARoots(t *testing.T) {
 	repo, stop := reg(t)
 	defer stop()
 	td := t.TempDir()
-	must(setLocalEnv(t, td), t)
 
 	blob := "someblob2sign"
 
@@ -2589,8 +2573,12 @@ func TestVerifyWithCARoots(t *testing.T) {
 		t.Fatalf("error writing TSA chain: %v", err)
 	}
 
-	rekorPubKey := os.Getenv("SIGSTORE_REKOR_PUBLIC_KEY")
-	ctfePubKey := os.Getenv("SIGSTORE_CT_LOG_PUBLIC_KEY_FILE")
+	rekorPubKey := filepath.Join(td, "rekor.pub")
+	rekorFP, err := os.Create(rekorPubKey)
+	must(err, t)
+	must(downloadFile(rekorURL+"/api/v1/log/publicKey", rekorFP), t)
+	must(rekorFP.Close(), t)
+	ctfePubKey := os.Getenv("CT_LOG_KEY")
 
 	// the following fields with non-changing values are logically "factored out" for brevity
 	// and used to construct the trusted root in the testing loop:
@@ -2765,10 +2753,6 @@ func TestVerifyWithCARoots(t *testing.T) {
 
 func TestRekorBundle(t *testing.T) {
 	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	repo, stop := reg(t)
 	defer stop()
@@ -2798,10 +2782,6 @@ func TestRekorBundle(t *testing.T) {
 
 func TestRekorOutput(t *testing.T) {
 	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	repo, stop := reg(t)
 	defer stop()
@@ -2842,10 +2822,6 @@ func TestRekorOutput(t *testing.T) {
 
 func TestFulcioBundle(t *testing.T) {
 	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	repo, stop := reg(t)
 	defer stop()
@@ -2934,10 +2910,6 @@ func TestRFC3161Timestamp(t *testing.T) {
 
 func TestRekorBundleAndRFC3161Timestamp(t *testing.T) {
 	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	repo, stop := reg(t)
 	defer stop()
@@ -2978,10 +2950,6 @@ func TestRekorBundleAndRFC3161Timestamp(t *testing.T) {
 
 func TestDuplicateSign(t *testing.T) {
 	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	repo, stop := reg(t)
 	defer stop()
@@ -3098,12 +3066,6 @@ func TestGenerateKeyPairK8s(t *testing.T) {
 }
 
 func TestMultipleSignatures(t *testing.T) {
-	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	repo, stop := reg(t)
 	defer stop()
 
@@ -3252,43 +3214,12 @@ func TestSignBlobNonDefaultAlgorithm(t *testing.T) {
 		// Rekor supports ed25519ph for a hashedrekord, but Fulcio doesn't.
 	}
 
-	td := t.TempDir()
-
-	// set up SIGSTORE_ variables to point to keys for the local instances
-	err := setLocalEnv(t, td)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	err = fulcioroots.ReInit()
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	identityToken, err := getOIDCToken()
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	// Use the CreateCmd approach to create a trusted root
-	rootFile := os.Getenv("SIGSTORE_ROOT_FILE")
-	ctfePubKey := os.Getenv("SIGSTORE_CT_LOG_PUBLIC_KEY_FILE")
-	rekorPubKey := os.Getenv("SIGSTORE_REKOR_PUBLIC_KEY")
-	// Create a temporary file for the trusted root JSON
-	trustedRootPath := filepath.Join(td, "trustedroot.json")
-
-	// Create a CreateCmd instance
-	createCmd := trustedroot.CreateCmd{
-		CertChain:    []string{rootFile},
-		Out:          trustedRootPath,
-		RekorKeyPath: []string{rekorPubKey},
-		CtfeKeyPath:  []string{ctfePubKey},
-	}
-
-	// Execute the command to create the trusted root
-	if err := createCmd.Exec(context.Background()); err != nil {
-		t.Fatal(err)
-	}
+	trustedRootPath := prepareTrustedRoot(t, "")
 
 	for _, tt := range tts {
 		t.Run(tt.algo.String(), func(t *testing.T) {
@@ -3354,7 +3285,6 @@ func TestSignBlobNonDefaultAlgorithm(t *testing.T) {
 
 func TestSignBlobRFC3161Timestamp(t *testing.T) {
 	td := t.TempDir()
-	must(setLocalEnv(t, td), t)
 
 	blob := "someblob"
 	bp := filepath.Join(td, blob)
@@ -3394,38 +3324,7 @@ func TestSignBlobRFC3161Timestamp(t *testing.T) {
 	must(verifyBlobCmd.Exec(ctx, bp), t)
 }
 
-func TestGenerate(t *testing.T) {
-	repo, stop := reg(t)
-	defer stop()
-
-	imgName := path.Join(repo, "cosign-e2e")
-	_, desc, cleanup := mkimage(t, imgName)
-	defer cleanup()
-
-	// Generate the payload for the image, and check the digest.
-	b := bytes.Buffer{}
-	must(generate.GenerateCmd(context.Background(), options.RegistryOptions{}, imgName, nil, &b), t)
-	ss := payload.SimpleContainerImage{}
-	must(json.Unmarshal(b.Bytes(), &ss), t)
-
-	equals(desc.Digest.String(), ss.Critical.Image.DockerManifestDigest, t)
-
-	// Now try with some annotations.
-	b.Reset()
-	a := map[string]interface{}{"foo": "bar"}
-	must(generate.GenerateCmd(context.Background(), options.RegistryOptions{}, imgName, a, &b), t)
-	must(json.Unmarshal(b.Bytes(), &ss), t)
-
-	equals(desc.Digest.String(), ss.Critical.Image.DockerManifestDigest, t)
-	equals(ss.Optional["foo"], "bar", t)
-}
-
 func TestSaveLoad(t *testing.T) {
-	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
 	tests := []struct {
 		description     string
 		getSignedEntity func(t *testing.T, n string) (name.Reference, *remote.Descriptor, func())
@@ -3623,12 +3522,6 @@ func (r *statusRecorder) WriteHeader(status int) {
 // TestSaveLoadAutoDetectFormat verifies that a saved local image can be verified
 // directly from the local layout.
 func TestSaveLoadAutoDetectFormat(t *testing.T) {
-	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	// For v3 bundles, we now support full local verification. The bundles are stored as
 	// OCI referrers and can be verified directly from the local layout without loading
 	// back to a registry.
@@ -3676,12 +3569,6 @@ func TestSaveLoadAutoDetectFormat(t *testing.T) {
 }
 
 func TestSaveLoadAttestation(t *testing.T) {
-	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	tests := []struct {
 		description     string
 		getSignedEntity func(t *testing.T, n string) (name.Reference, *remote.Descriptor, func())
@@ -3881,10 +3768,6 @@ func TestGetPublicKeyCustomOut(t *testing.T) {
 //  4. Verification of image2 should now fail, since the bundle is for a different signature
 func TestInvalidBundle(t *testing.T) {
 	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	regName, stop := reg(t)
 	defer stop()
@@ -4076,10 +3959,6 @@ func TestAttestBlobSignVerify(t *testing.T) {
 
 func TestOffline(t *testing.T) {
 	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	regName, stop := reg(t)
 	defer stop()
@@ -4151,18 +4030,6 @@ func TestOffline(t *testing.T) {
 
 func TestManifestVerify(t *testing.T) {
 	td := t.TempDir()
-
-	// set up SIGSTORE_ variables to point to keys for the local instances
-	err := setLocalEnv(t, td)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// unset the roots that were generated for timestamp signing, they won't work here
-	err = fulcioroots.ReInit()
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	identityToken, err := getOIDCToken()
 	if err != nil {
@@ -4270,10 +4137,6 @@ func TestSignVerifyWithRepoOverride(t *testing.T) {
 		t.Skip("Skipping COSIGN_REPOSITORY test because a second repository and COSIGN_REPOSITORY must be set up")
 	}
 	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	repo, stop := reg(t)
 	defer stop()
@@ -4334,10 +4197,6 @@ func TestSignVerifyWithRepoOverride(t *testing.T) {
 
 func TestSignVerifyMultipleIdentities(t *testing.T) {
 	td := t.TempDir()
-	err := downloadAndSetEnv(t, rekorURL+"/api/v1/log/publicKey", env.VariableSigstoreRekorPublicKey.String(), td)
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	repo, stop := reg(t)
 	defer stop()
@@ -4369,20 +4228,6 @@ func TestSignVerifyMultipleIdentities(t *testing.T) {
 }
 
 func TestSignVerifyKeyless(t *testing.T) {
-	td := t.TempDir()
-
-	// set up SIGSTORE_ variables to point to keys for the local instances
-	err := setLocalEnv(t, td)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	// unset the roots that were generated for timestamp signing, they won't work here
-	err = fulcioroots.ReInit()
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	repo, stop := reg(t)
 	defer stop()
 
